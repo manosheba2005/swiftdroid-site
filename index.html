@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftDroid Sync | نقل واتساب ونسخ احتياطي للموبايل</title>
+<meta name="description" content="SwiftDroid Sync برنامج للكمبيوتر لنقل واتساب بين أندرويد وآيفون في الاتجاهين، وعرض شاشة الموبايل على الكمبيوتر، ونسخ احتياطي شامل لموبايلات الأندرويد. اشتراك شهري 500 جنيه.">
+<link rel="canonical" href="https://swiftdroid.com/">
+<meta name="theme-color" content="#070E1B">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SwiftDroid Sync">
+<meta property="og:description" content="انقل واتساب لموبايلك الجديد بمحادثاته ورسايله. اشتراك شهري، مش بالعملية.">
+<meta property="og:url" content="https://swiftdroid.com/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322C3D8'/%3E%3Cstop offset='1' stop-color='%233B82F6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 12h11l-3-3M23 20H12l3 3' fill='none' stroke='%23031018' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one dark stage, teal light source; a moving transfer scene up top, then a working demo of the app itself. */
+:root{
+  --bg:#070E1B; --bg2:#0B1628; --surface:#101D33; --surface2:#15253F; --ink:#EAF2FB; --muted:#8FA3BF; --line:#1E3050;
+  --accent:#22C3D8; --accent2:#3B82F6; --ok:#2BD98F; --warn:#F0B44C; --pink:#F472B6;
+  --display:'Cairo','Tajawal',system-ui,sans-serif; --body:'Tajawal','Cairo',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.75;overflow-x:hidden}
+h1,h2,h3{font-family:var(--display);line-height:1.25;margin:0;text-wrap:balance}
+p{margin:0}
+bdi,.en{unicode-bidi:isolate;direction:ltr;display:inline-block}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:8px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px;position:relative}
+section{padding:88px 0;position:relative}
+.kicker{font-family:var(--display);font-weight:800;color:var(--accent);font-size:15px;letter-spacing:.5px;margin-bottom:10px}
+.sec-title{font-size:clamp(28px,4.4vw,44px);font-weight:900;margin-bottom:14px}
+.sec-lead{color:var(--muted);max-width:60ch;margin-bottom:40px;font-size:18px}
+.grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-weight:800;font-size:16px;padding:14px 28px;border-radius:14px;text-decoration:none;border:0;cursor:pointer;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#031018;box-shadow:0 10px 30px -8px rgba(34,195,216,.6)}
+.btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(120%);animation:shine 3.6s infinite}
+.btn-ghost{background:rgba(255,255,255,.05);color:var(--ink);border:1px solid var(--line)}
+@keyframes shine{0%,55%{transform:translateX(120%)}100%{transform:translateX(-120%)}}
+.rv{transform:translateY(28px);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{transform:none}
+.bar{position:fixed;top:0;inset-inline:0;height:3px;z-index:50;background:linear-gradient(90deg,var(--accent),var(--accent2));transform-origin:right;transform:scaleX(0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+
+<style>
+.nav{position:sticky;top:0;z-index:20;background:rgba(7,14,27,.75);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:66px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:900;font-size:19px;color:var(--ink);text-decoration:none}
+.brand svg{width:32px;height:32px}
+.nav ul{display:flex;gap:24px;list-style:none;margin:0;padding:0;font-family:var(--display);font-weight:700;font-size:15px}
+.nav ul a{color:var(--muted);text-decoration:none;transition:color .2s}
+.nav ul a:hover{color:var(--ink)}
+@media (max-width:760px){.nav ul{display:none}}
+</style>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="SwiftDroid Sync">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C3D8"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M9 12h11l-3-3M23 20H12l3 3" fill="none" stroke="#031018" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <bdi>SwiftDroid Sync</bdi>
+    </a>
+    <ul>
+      <li><a href="#sim">نقل واتساب</a></li>
+      <li><a href="#remote">شاشة الموبايل</a></li>
+      <li><a href="#wifi">الواي فاي</a></li>
+      <li><a href="#features">الميزات</a></li>
+      <li><a href="#price">الاشتراك</a></li>
+      <li><a href="#demo">النسخ الشامل</a></li>
+      <li><a href="#faq">أسئلة</a></li>
+    </ul>
+    <a class="btn btn-primary" href="#get" style="padding:9px 20px;font-size:15px">احصل عليه</a>
+  </div>
+</header>
+
+<main id="top">
+<style>
+.hero{padding:56px 0 30px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-20% -10% auto -10%;height:120%;background:radial-gradient(600px 380px at var(--mx,70%) var(--my,30%),rgba(34,195,216,.22),transparent 70%),radial-gradient(500px 320px at 15% 70%,rgba(59,130,246,.18),transparent 70%);pointer-events:none}
+.hero .head{text-align:center;max-width:860px;margin:0 auto 26px}
+.hero h1{font-size:clamp(34px,6vw,66px);font-weight:900;margin-bottom:16px}
+.word{display:inline-block;min-width:3ch;color:var(--accent);transition:opacity .35s,transform .35s}
+.word.out{opacity:0;transform:translateY(-14px)}
+.hero p.lead{font-size:20px;color:var(--muted);max-width:56ch;margin:0 auto 26px}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.scene{width:100%;max-width:980px;display:block;margin:10px auto 0;filter:drop-shadow(0 30px 60px rgba(34,195,216,.18))}
+.flow{stroke-dasharray:6 8;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-14}}
+.bo{animation:bo 7s infinite}.bi{animation:bi 7s infinite}
+@keyframes bo{0%,15%{opacity:1}35%,92%{opacity:.1}100%{opacity:1}}
+@keyframes bi{0%,15%{opacity:.1}40%,92%{opacity:1}100%{opacity:.1}}
+.prog{transform-box:fill-box;transform-origin:left;animation:prog 7s infinite}
+@keyframes prog{0%{transform:scaleX(.02)}85%,100%{transform:scaleX(1)}}
+.pulse{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{50%{transform:scale(1.06)}}
+.float{animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;list-style:none;padding:0;margin:22px 0 0}
+.chips li{font-family:var(--display);font-weight:700;font-size:14px;background:rgba(34,195,216,.1);border:1px solid rgba(34,195,216,.3);color:var(--accent);padding:5px 14px;border-radius:99px}
+</style>
+<section class="hero" id="hero">
+  <div class="wrap">
+    <div class="head">
+      <h1>انقل واتساب لموبايلك الجديد<br><span class="grad">بمحادثاته ورسايله</span></h1>
+      <p class="lead"><bdi>SwiftDroid Sync</bdi> بينقل واتساب بين أندرويد وآيفون في الاتجاهين. وانت بتنقل لعميل أونلاين، اعرض شاشة موبايله على الكمبيوتر وانت اللي تتحكم. اشتراك شهري، مش بتدفع على كل عملية.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#whatsapp">شوف نقل واتساب</a>
+        <a class="btn btn-ghost" href="#price">الاشتراك</a>
+      </div>
+    </div>
+
+    <svg class="scene" viewBox="0 0 900 400" role="img" aria-label="رسم متحرك: موبايل أندرويد بيبعت محادثات عبر الكمبيوتر لموبايل آيفون">
+      <defs>
+        <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15253F"/><stop offset="1" stop-color="#0B1628"/></linearGradient>
+        <linearGradient id="pg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22C3D8"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#22C3D8" stop-opacity=".35"/><stop offset="1" stop-color="#22C3D8" stop-opacity="0"/></radialGradient>
+      </defs>
+      <ellipse cx="450" cy="200" rx="260" ry="150" fill="url(#glow)" class="pulse"/>
+      <!-- flow lines -->
+      <path class="flow" d="M188 190 L268 190" stroke="#22C3D8" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="flow" d="M632 190 L712 190" stroke="#3B82F6" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g fill="#2BD98F"><rect width="14" height="9" rx="3" y="-4.5"><animateMotion dur="1.6s" repeatCount="indefinite" path="M188 190 L268 190"/></rect></g>
+      <g fill="#F0B44C"><rect width="14" height="9" rx="3" y="-4.5"><animateMotion dur="1.6s" begin="-.8s" repeatCount="indefinite" path="M188 190 L268 190"/></rect></g>
+      <g fill="#F472B6"><rect width="14" height="9" rx="3" y="-4.5"><animateMotion dur="1.6s" repeatCount="indefinite" path="M632 190 L712 190"/></rect></g>
+      <g fill="#22C3D8"><rect width="14" height="9" rx="3" y="-4.5"><animateMotion dur="1.6s" begin="-.8s" repeatCount="indefinite" path="M632 190 L712 190"/></rect></g>
+
+      <!-- Android phone -->
+      <g class="float" style="animation-delay:-1s">
+        <rect x="28" y="60" width="160" height="290" rx="26" fill="#0B1628" stroke="#2A4168" stroke-width="2"/>
+        <rect x="38" y="78" width="140" height="254" rx="16" fill="url(#scr)"/>
+        <rect x="88" y="66" width="40" height="5" rx="2.5" fill="#2A4168"/>
+        <rect class="bo" x="50" y="104" width="96" height="26" rx="9" fill="#2BD98F" style="animation-delay:0s"/>
+        <rect class="bo" x="68" y="142" width="96" height="26" rx="9" fill="#243A5E" style="animation-delay:.5s"/>
+        <rect class="bo" x="50" y="180" width="110" height="26" rx="9" fill="#2BD98F" style="animation-delay:1s"/>
+        <rect class="bo" x="68" y="218" width="80" height="26" rx="9" fill="#243A5E" style="animation-delay:1.5s"/>
+        <rect class="bo" x="50" y="256" width="100" height="26" rx="9" fill="#2BD98F" style="animation-delay:2s"/>
+        <text x="108" y="378" fill="#8FA3BF" font-family="Cairo,sans-serif" font-size="15" text-anchor="middle" direction="ltr">Android</text>
+      </g>
+
+      <!-- Laptop -->
+      <g>
+        <rect x="270" y="66" width="360" height="236" rx="14" fill="#0B1628" stroke="#2A4168" stroke-width="2"/>
+        <rect x="282" y="78" width="336" height="212" rx="8" fill="url(#scr)"/>
+        <circle cx="298" cy="92" r="3.5" fill="#F472B6"/><circle cx="310" cy="92" r="3.5" fill="#F0B44C"/><circle cx="322" cy="92" r="3.5" fill="#2BD98F"/>
+        <rect x="300" y="112" width="300" height="30" rx="8" fill="#1B2E4D"/><circle cx="316" cy="127" r="6" fill="#22C3D8"/><rect x="332" y="122" width="90" height="10" rx="5" fill="#3A5480"/>
+        <rect x="300" y="150" width="300" height="30" rx="8" fill="#1B2E4D"/><circle cx="316" cy="165" r="6" fill="#22C3D8"/><rect x="332" y="160" width="120" height="10" rx="5" fill="#3A5480"/>
+        <rect x="300" y="188" width="300" height="30" rx="8" fill="#1B2E4D"/><circle cx="316" cy="203" r="6" fill="#22C3D8"/><rect x="332" y="198" width="70" height="10" rx="5" fill="#3A5480"/>
+        <rect x="300" y="244" width="300" height="12" rx="6" fill="#1B2E4D"/>
+        <rect class="prog" x="300" y="244" width="300" height="12" rx="6" fill="url(#pg)"/>
+        <text id="pct" x="300" y="276" fill="#EAF2FB" font-family="Cairo,sans-serif" font-size="13" font-weight="700" direction="ltr">0%</text>
+        <path d="M250 302 H650 L668 318 H232 Z" fill="#15253F" stroke="#2A4168" stroke-width="2"/>
+        <text x="450" y="352" fill="#8FA3BF" font-family="Cairo,sans-serif" font-size="15" text-anchor="middle" direction="ltr">SwiftDroid Sync</text>
+      </g>
+
+      <!-- iPhone -->
+      <g class="float">
+        <rect x="712" y="60" width="160" height="290" rx="32" fill="#0B1628" stroke="#2A4168" stroke-width="2"/>
+        <rect x="722" y="70" width="140" height="270" rx="24" fill="url(#scr)"/>
+        <rect x="770" y="78" width="44" height="12" rx="6" fill="#0B1628"/>
+        <rect class="bi" x="734" y="112" width="96" height="26" rx="9" fill="#2BD98F" style="animation-delay:.4s"/>
+        <rect class="bi" x="752" y="150" width="96" height="26" rx="9" fill="#243A5E" style="animation-delay:.9s"/>
+        <rect class="bi" x="734" y="188" width="110" height="26" rx="9" fill="#2BD98F" style="animation-delay:1.4s"/>
+        <rect class="bi" x="752" y="226" width="80" height="26" rx="9" fill="#243A5E" style="animation-delay:1.9s"/>
+        <rect class="bi" x="734" y="264" width="100" height="26" rx="9" fill="#2BD98F" style="animation-delay:2.4s"/>
+        <text x="792" y="378" fill="#8FA3BF" font-family="Cairo,sans-serif" font-size="15" text-anchor="middle" direction="ltr">iPhone</text>
+      </g>
+    </svg>
+    <ul class="chips">
+      <li>أندرويد ← آيفون</li><li>آيفون ← أندرويد</li><li>أندرويد ← أندرويد</li><li>شاشة الموبايل على الكمبيوتر</li><li>اشتراك شهري</li><li>بدون روت</li>
+    </ul>
+  </div>
+</section>
+
+
+<style>
+.mq{border-block:1px solid var(--line);background:var(--bg2);overflow:hidden;direction:ltr;padding:16px 0}
+.mq-track{display:flex;gap:14px;width:max-content;animation:mq 32s linear infinite}
+.mq:hover .mq-track{animation-play-state:paused}
+@keyframes mq{to{transform:translateX(-50%)}}
+.mq span{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);padding:9px 20px;border-radius:99px;white-space:nowrap;direction:rtl}
+.mq span i{width:8px;height:8px;border-radius:50%;display:block}
+</style>
+<div class="mq" aria-hidden="true">
+  <div class="mq-track" id="mq"></div>
+</div>
+
+
+<style>
+.stats{padding:64px 0 24px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat{background:linear-gradient(180deg,var(--surface),var(--bg2));border:1px solid var(--line);border-radius:20px;padding:26px 18px;text-align:center}
+.stat b{display:block;font-family:var(--display);font-weight:900;font-size:clamp(38px,5vw,56px);line-height:1.1}
+.stat span{color:var(--muted);font-size:16px}
+@media (max-width:760px){.stat-grid{grid-template-columns:1fr 1fr}}
+</style>
+<section class="stats">
+  <div class="wrap">
+    <div class="stat-grid">
+      <div class="stat rv"><b class="grad" data-n="3">0</b><span>اتجاهات لنقل واتساب</span></div>
+      <div class="stat rv"><b class="grad">∞</b><span>عمليات نقل، مش محسوبة عليك</span></div>
+      <div class="stat rv"><b class="grad">✓</b><span>روت غير مطلوب</span></div>
+      <div class="stat rv"><b class="grad" data-n="1">0</b><span>كابل <bdi>USB</bdi> يكفي</span></div>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.alt{background:linear-gradient(180deg,var(--bg2),var(--bg));border-block:1px solid var(--line)}
+.wa{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
+.pick{display:grid;gap:14px;margin:0 0 22px}.pk{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pl{font-family:var(--display);font-weight:700;color:var(--muted);min-width:96px}.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;direction:ltr}.seg button{font-family:var(--display);font-weight:800;font-size:15px;border:0;background:transparent;color:var(--muted);padding:9px 22px;border-radius:10px;cursor:pointer;transition:all .2s}.seg button[aria-checked="true"]{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#031018}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.tab{font-family:var(--display);font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--surface);color:var(--muted);padding:9px 18px;border-radius:99px;cursor:pointer;transition:all .2s}
+.tab[aria-selected="true"]{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#031018;border-color:transparent}
+.wa-text{color:var(--muted);min-height:96px;font-size:18px}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:28px 18px 20px}
+.lane{display:grid;grid-template-columns:96px 1fr 96px;align-items:center;gap:8px;direction:ltr}
+.ph{text-align:center;font-family:var(--display);font-weight:700;font-size:14px;color:var(--muted)}
+.ph .body{width:70px;height:120px;margin:0 auto 8px;border-radius:16px;border:2px solid #2A4168;background:var(--bg2);padding:10px 8px;display:grid;gap:7px;align-content:start}
+.ph .body i{display:block;height:12px;border-radius:5px;background:#243A5E}
+.ph .body i.g{background:var(--ok)}
+.ph .body i.w{width:70%}
+.track{position:relative;height:120px}
+.track::before{content:"";position:absolute;top:50%;inset-inline:0;border-top:3px dashed #2B4A78;animation:none}
+.msg{position:absolute;top:calc(50% - 13px);left:0;width:38px;height:26px;border-radius:9px;background:var(--ok);animation:fly 3.2s infinite;opacity:0}
+.msg:nth-child(2){animation-delay:.8s;background:var(--accent)}
+.msg:nth-child(3){animation-delay:1.6s;background:var(--warn)}
+.msg:nth-child(4){animation-delay:2.4s;background:var(--pink)}
+@keyframes fly{0%{left:0;opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1)}88%{opacity:1}100%{left:calc(100% - 38px);opacity:0;transform:scale(.6)}}
+.pc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:40px;border-radius:8px;border:2px solid #2A4168;background:var(--bg2);z-index:2;display:grid;place-items:center;color:var(--accent);font-family:var(--display);font-weight:900;font-size:12px}
+.cap{text-align:center;margin-top:14px;font-size:14px;color:var(--muted)}
+.card-note{margin-top:18px;padding:14px 18px;border-radius:14px;background:rgba(240,180,76,.08);border:1px solid rgba(240,180,76,.25);color:#E9C987;font-size:15.5px}
+@media (max-width:900px){.wa{grid-template-columns:1fr;gap:28px}}
+</style>
+<section id="whatsapp">
+  <div class="wrap wa">
+    <div class="rv">
+      <div class="kicker">نقل واتساب</div>
+      <h2 class="sec-title">غيّر موبايلك <span class="grad">ومحادثاتك معاك</span></h2>
+      <p class="sec-lead" style="margin-bottom:22px">اختار موبايلك القديم والجديد وشوف الاتجاه.</p>
+      <div class="pick">
+        <div class="pk"><span class="pl">موبايلك القديم</span><div class="seg" id="segFrom" role="radiogroup" aria-label="الموبايل القديم"><button type="button" role="radio" aria-checked="true" data-v="Android">Android</button><button type="button" role="radio" aria-checked="false" data-v="iPhone">iPhone</button></div></div>
+        <div class="pk"><span class="pl">الجديد</span><div class="seg" id="segTo" role="radiogroup" aria-label="الموبايل الجديد"><button type="button" role="radio" aria-checked="false" data-v="Android">Android</button><button type="button" role="radio" aria-checked="true" data-v="iPhone">iPhone</button></div></div>
+      </div>
+      <p class="wa-text" id="watext"></p>
+      <p class="card-note">بتنقل لعملاء عن بعد؟ الخطوات واضحة والعميل يقدر يمشي فيها معاك.</p>
+    </div>
+    <div class="rv">
+      <div class="stage">
+        <div class="lane">
+          <div class="ph"><div class="body"><i class="g"></i><i class="w"></i><i class="g w"></i><i></i></div><span id="from">Android</span></div>
+          <div class="track"><span class="pc">PC</span><span class="msg"></span><span class="msg"></span><span class="msg"></span><span class="msg"></span></div>
+          <div class="ph"><div class="body"><i class="g"></i><i class="w"></i><i class="g w"></i><i></i></div><span id="to">iPhone</span></div>
+        </div>
+        <div class="cap">المحادثات بتعدّي من الموبايل القديم للكمبيوتر وبعدين للجديد</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.sim-opts{display:grid;gap:12px;margin-bottom:14px}
+.so{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.so>span{font-family:var(--display);font-weight:700;font-size:14.5px;color:var(--muted)}
+.simsteps{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.simsteps li{display:flex;align-items:center;gap:10px;font-size:14.5px;color:#5B7090;transition:color .3s}
+.simsteps li i{width:18px;height:18px;border-radius:50%;border:2px solid #2B4A78;flex:none;display:grid;place-items:center;transition:all .3s}
+.simsteps li i svg{width:10px;height:10px;opacity:0}
+.simsteps li.act{color:var(--ink)}
+.simsteps li.act i{border-color:var(--accent);border-top-color:transparent;animation:spin .8s linear infinite}
+.simsteps li.ok{color:var(--muted)}
+.simsteps li.ok i{background:var(--ok);border-color:var(--ok);animation:none}
+.simsteps li.ok i svg{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+.warnmsg{display:none;color:var(--warn);font-size:14px;margin-top:8px}
+.warnmsg.show{display:block}
+</style>
+<section id="sim">
+  <div class="wrap demo-grid">
+    <div class="rv">
+      <div class="kicker">محاكاة البرنامج</div>
+      <h2 class="sec-title">شوف نقل واتساب <span class="grad">وهو بيتم</span></h2>
+      <p class="sec-lead" style="margin-bottom:0">اختار واتساب العادي أو <bdi>Business</bdi>، واختار منين لفين، وابدأ.</p>
+      <ul class="points">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>واتساب العادي</b> أو <b><bdi>WhatsApp Business</bdi>.</b></span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>أندرويد وآيفون</b> في الاتجاهين.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>خطوات واضحة</b> قدامك لحد ما النقل يخلص.</span></li>
+      </ul>
+    </div>
+    <div class="rv">
+      <div class="app" id="simapp">
+        <div class="app-bar"><i style="background:#F472B6"></i><i style="background:#F0B44C"></i><i style="background:#2BD98F"></i><span style="margin-inline-start:8px"><bdi>SwiftDroid Sync</bdi> · نقل واتساب</span></div>
+        <div class="app-body">
+          <h3>إعداد النقل</h3>
+          <div class="hint">اختار النوع والاتجاه</div>
+          <div class="sim-opts">
+            <div class="so"><span>نوع واتساب</span><div class="seg" id="sType" role="radiogroup" aria-label="نوع واتساب"><button type="button" role="radio" aria-checked="true" data-v="normal">العادي</button><button type="button" role="radio" aria-checked="false" data-v="biz">Business</button></div></div>
+            <div class="so"><span>من</span><div class="seg" id="sFrom" role="radiogroup" aria-label="من"><button type="button" role="radio" aria-checked="true" data-v="Android">Android</button><button type="button" role="radio" aria-checked="false" data-v="iPhone">iPhone</button></div></div>
+            <div class="so"><span>إلى</span><div class="seg" id="sTo" role="radiogroup" aria-label="إلى"><button type="button" role="radio" aria-checked="false" data-v="Android">Android</button><button type="button" role="radio" aria-checked="true" data-v="iPhone">iPhone</button></div></div>
+          </div>
+          <ul class="simsteps" id="simsteps"></ul>
+          <div class="pbar"><i id="simfill"></i></div>
+          <div class="foot"><span class="status" id="simstatus">جاهز للبدء</span><button class="go" id="simgo" type="button">ابدأ النقل</button></div>
+          <div class="warnmsg" id="simwarn">من آيفون لآيفون مش مدعوم في البرنامج حاليًا.</div>
+        </div>
+        <div class="done" id="simdone" aria-live="polite">
+          <div class="dlg">
+            <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+            <h3>اكتمل نقل واتساب</h3>
+            <div class="sub" id="simsub"></div>
+            <div class="tiles"><div class="tile"><b>128</b><span>محادثات</span></div><div class="tile"><b>14</b><span>جروبات</span></div><div class="tile"><b>3,420</b><span>صور وفيديوهات</span></div><div class="tile"><b>86</b><span>رسائل صوتية</span></div></div>
+            <button class="dbtn p" type="button" id="simagain">جرّب تاني</button><button class="dbtn" type="button" id="simclose">إغلاق</button>
+          </div>
+        </div>
+      </div>
+      <p class="sample">محاكاة بأرقام مثال، مفيش موبايل متوصّل هنا.</p>
+    </div>
+  </div>
+</section>
+<style>
+.rem{display:grid;grid-template-columns:1fr 1.1fr;gap:44px;align-items:center}
+.mon{position:relative;direction:ltr;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 40px 80px -30px rgba(34,195,216,.35);overflow:hidden}
+.mon-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.mon-bar .dots{display:flex;gap:6px}.mon-bar .dots i{width:10px;height:10px;border-radius:50%;display:block}
+.mb{font-family:var(--display);font-weight:800;font-size:13.5px;border:0;border-radius:10px;padding:8px 16px;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#031018;direction:rtl;position:relative}
+.mb::after{content:"";position:absolute;inset:-4px;border-radius:13px;border:2px solid var(--accent);opacity:0;animation:ping 2s infinite}
+.mon.on .mb::after{animation:none}
+@keyframes ping{0%{opacity:.8;transform:scale(.95)}100%{opacity:0;transform:scale(1.15)}}
+.mon-body{display:grid;grid-template-columns:.9fr 1.1fr;min-height:340px}
+.lp{padding:16px;border-inline-end:1px solid var(--line);direction:rtl;display:grid;align-content:start;gap:9px}
+.lp h4{font-family:var(--display);font-size:14px;margin:0 0 4px;color:var(--muted)}
+.lrow{display:flex;align-items:center;gap:10px;background:var(--bg2);border-radius:10px;padding:9px 12px;font-size:13.5px}
+.lrow i{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.lrow.idle i{background:#3A5480}
+.ph-area{position:relative;display:grid;place-items:center;padding:14px}
+.mph{width:166px;height:300px;border-radius:26px;border:2px solid #2A4168;background:#0B1628;padding:8px;opacity:0;transform:scale(.9) translateY(12px);transition:opacity .5s,transform .5s;position:relative}
+.mon.on .mph{opacity:1;transform:none}
+.mscr{width:100%;height:100%;border-radius:19px;background:linear-gradient(180deg,#15253F,#0B1628);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;direction:rtl;text-align:center}
+.mscr h5{font-family:var(--display);font-size:13px;margin:0}
+.mscr small{font-size:11px;color:var(--muted)}
+.mbtn{font-family:var(--display);font-weight:800;font-size:12.5px;padding:8px 22px;border-radius:9px;background:var(--accent);color:#031018}
+.mon.on .mbtn{animation:press 8s infinite}
+@keyframes press{0%,38%{transform:none}41%{transform:scale(.9);background:#17A0B3}46%,100%{transform:none}}
+.mprog{width:100%;height:6px;border-radius:3px;background:#1B2E4D;overflow:hidden}
+.mprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.mon.on .mprog i{animation:pf 8s infinite}
+@keyframes pf{0%,45%{width:0}88%,100%{width:100%}}
+.cur{position:absolute;left:-120px;top:270px;width:26px;height:26px;z-index:4;opacity:0;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
+.mon.on .cur{animation:cur 8s infinite}
+@keyframes cur{0%{left:-120px;top:270px;opacity:0}6%{opacity:1}32%{left:calc(50% - 8px);top:222px}38%{left:calc(50% - 8px);top:222px;transform:scale(1)}41%{transform:scale(.8)}46%{transform:scale(1)}92%{left:calc(50% - 8px);top:222px;opacity:1}100%{left:calc(50% - 8px);top:222px;opacity:0}}
+.rip{position:absolute;left:calc(50% - 4px);top:218px;width:28px;height:28px;border-radius:50%;border:3px solid var(--accent);opacity:0;z-index:3}
+.mon.on .rip{animation:rip 8s infinite}
+@keyframes rip{0%,40%{opacity:0;transform:scale(.3)}42%{opacity:.9}62%,100%{opacity:0;transform:scale(2.6)}}
+.pts2{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:14px}
+.pts2 li{display:flex;gap:12px;color:var(--muted)}
+.pts2 li b{color:var(--ink)}
+.pts2 svg{width:22px;height:22px;flex:none;color:var(--ok);margin-top:5px}
+@media (max-width:900px){.rem{grid-template-columns:1fr;gap:28px}.mon-body{grid-template-columns:1fr}.lp{display:none}}
+</style>
+<section id="remote">
+  <div class="wrap rem">
+    <div class="rv">
+      <div class="kicker">للي بينقل أونلاين</div>
+      <h2 class="sec-title">اعرض شاشة موبايل العميل <span class="grad">وانت اللي تتحكم</span></h2>
+      <p class="sec-lead" style="margin-bottom:0">بضغطة على زرار "عرض شاشة الموبايل"، موبايل العميل بيظهر على شاشة الكمبيوتر عندك. تدوس بنفسك بدل ما تفضل تقوله اعمل إيه وماتعملش إيه.</p>
+      <ul class="pts2">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>العميل مايغلطش في خطوة</b> لأنك انت اللي بتنفّذها.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>أسرع من الشرح بالتليفون.</b> مفيش "دوس هنا" و"لأ مش هنا".</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>شايف اللي بيحصل قدامك</b> وتعرف لو فيه حاجة وقفت.</span></li>
+      </ul>
+    </div>
+    <div class="rv">
+      <div class="mon" id="mon">
+        <div class="mon-bar"><div class="dots"><i style="background:#F472B6"></i><i style="background:#F0B44C"></i><i style="background:#2BD98F"></i></div><button class="mb" id="mb" type="button">عرض شاشة الموبايل</button></div>
+        <div class="mon-body">
+          <div class="lp"><h4>الجهاز المتوصّل</h4><div class="lrow"><i></i>موبايل العميل</div><div class="lrow idle"><i></i>نقل واتساب</div><div class="lrow idle"><i></i>النسخ الشامل</div></div>
+          <div class="ph-area">
+            <div class="mph"><div class="mscr"><h5>نقل المحادثات</h5><small>الخطوة 3 من 4</small><div class="mbtn">ابدأ النقل</div><div class="mprog"><i></i></div></div></div>
+            <div class="rip"></div>
+            <svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 9-6.5 1.6L9.5 19z" fill="#fff" stroke="#031018" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </div>
+      <p class="sample">رسم توضيحي: اضغط الزرار وشوف.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.wfnote{font-size:13.5px;color:var(--muted);background:var(--bg2);border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.7}
+.wfc{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;transition:border-color .3s}
+.wfc.ok{border-color:rgba(43,217,143,.55)}
+.wfc h4{font-family:var(--display);font-size:15px;margin:0 0 4px}
+.wfc p{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.6}
+.wfl{display:block;font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+.wfin{width:100%;background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font-family:var(--body);font-size:14.5px;direction:ltr;text-align:left;margin-bottom:8px}
+.wfin:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wfb{font-family:var(--display);font-weight:800;font-size:14px;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;background:var(--accent);color:#031018;transition:opacity .2s}
+.wfb.g{width:100%;background:rgba(43,217,143,.14);color:var(--ok);border:1px solid rgba(43,217,143,.4)}
+.wfb.w{width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.wfb:disabled{opacity:.45;cursor:not-allowed}
+.wfs{margin-top:8px;font-size:13.5px;min-height:0;display:grid;gap:4px}
+.wfs div{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.wfs div i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);border-top-color:transparent;animation:spin .8s linear infinite;flex:none}
+.wfs div.d{color:var(--ink)}
+.wfs div.d i{animation:none;background:var(--ok);border-color:var(--ok)}
+.wfs div.fin{color:var(--ok);font-weight:700}
+.wfs div.er{color:var(--warn)}
+.wfs div.er i{display:none}
+.wfchip{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:12.5px;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--muted);margin-inline-start:auto}
+.wfchip svg{width:16px;height:16px}
+.wfchip.on{background:rgba(43,217,143,.14);color:var(--ok)}
+.wfchip.on svg{animation:wv 1.6s ease-in-out infinite}
+@keyframes wv{50%{opacity:.4}}
+.wfchip button{border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.app-bar.wfbar{direction:rtl}
+</style>
+<section id="wifi">
+  <div class="wrap demo-grid">
+    <div class="rv">
+      <div class="kicker">اتصال لاسلكي</div>
+      <h2 class="sec-title">وصّل الأندرويد بالواي فاي <span class="grad">من غير كابل</span></h2>
+      <p class="sec-lead" style="margin-bottom:0">سوكت الشحن عطلان أو الكابل بوّظ؟ الشغل مايقفش. البرنامج بيوصّل الموبايل عن طريق الشبكة وتنفّذ نفس العمليات.</p>
+      <ul class="points">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>تحويل بضغطة واحدة</b> من الكابل للواي فاي.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>بحث تلقائي</b> عن الموبايل على نفس الشبكة.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>اقتران بكود من 6 أرقام</b> لو البحث ملقاش الجهاز.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>اتصال يدوي</b> بعنوان <bdi>IP</bdi> والمنفذ.</span></li>
+      </ul>
+    </div>
+    <div class="rv">
+      <div class="app" id="wfapp">
+        <div class="app-bar wfbar"><i style="background:#F472B6"></i><i style="background:#F0B44C"></i><i style="background:#2BD98F"></i><span style="margin-inline-start:8px">الاتصال عبر <bdi>Wi-Fi</bdi></span>
+          <div class="wfchip" id="wfchip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><span id="wftxt">غير متصل</span><button type="button" id="wfoff" hidden>فصل</button></div>
+        </div>
+        <div class="app-body">
+          <div class="wfnote">الموبايل والكمبيوتر لازم يكونوا على نفس شبكة الواي فاي، من غير <bdi>VPN</bdi>. لو الموبايل متوصل بالكابل دلوقتي، ابدأ بالطريقة الأولى.</div>
+          <div class="wfc" id="wf1"><h4>1. الأسهل — الموبايل متوصل بالكابل</h4><p>ضغطة واحدة بتحوّل الاتصال للواي فاي. بعد ما تظهر رسالة النجاح افصل الكابل.</p><button class="wfb g" type="button" data-k="usb">تحويل <bdi>USB</bdi> إلى <bdi>Wi-Fi</bdi> تلقائيًا</button><div class="wfs"></div></div>
+          <div class="wfc" id="wf2"><h4>2. بحث تلقائي على نفس الشبكة</h4><button class="wfb w" type="button" data-k="scan">بحث تلقائي عن الموبايل بالواي فاي</button><div class="wfs"></div></div>
+          <div class="wfc" id="wf3"><h4>3. اقتران يدوي — لو البحث التلقائي ملقاش الموبايل</h4><p><bdi>IP:port</bdi> الظاهر في نافذة «إقران الجهاز باستخدام رمز الاقتران».</p><input class="wfin" id="wfpair" value="192.168.1.15:37455" aria-label="عنوان الاقتران" inputmode="decimal" autocomplete="off"><label class="wfl" for="wfcode">رمز الاقتران (6 أرقام)</label><div style="display:flex;gap:8px"><input class="wfin" id="wfcode" value="123456" maxlength="6" inputmode="numeric" autocomplete="off" style="margin:0"><button class="wfb" type="button" data-k="pair">اقتران</button></div><div class="wfs"></div></div>
+          <div class="wfc" id="wf4"><h4>4. اتصال يدوي — عنوان الشاشة الرئيسية للتصحيح اللاسلكي</h4><p><bdi>IP</bdi> والمنفذ من الشاشة الرئيسية (مثال <bdi>192.168.1.15:41223</bdi>).</p><div style="display:flex;gap:8px"><input class="wfin" id="wfconn" value="192.168.1.15:41223" aria-label="عنوان الاتصال" inputmode="decimal" autocomplete="off" style="margin:0"><button class="wfb" type="button" data-k="conn">اتصال</button></div><div class="wfs"></div></div>
+        </div>
+      </div>
+      <p class="sample">محاكاة بأرقام مثال، مفيش موبايل متوصّل هنا.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.ba-wrap{max-width:860px;margin:0 auto}
+.ba{--x:50%;position:relative;direction:ltr;height:400px;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:0 40px 80px -40px rgba(34,195,216,.35);user-select:none;touch-action:pan-y}
+.ba .ly{position:absolute;inset:0;display:flex;flex-direction:column}
+.ba .after{clip-path:inset(0 0 0 var(--x));background:linear-gradient(180deg,#12233F,#0B1628)}
+.ba .before{background:#0A1322}
+.lab{position:absolute;top:14px;z-index:4;font-family:var(--display);font-weight:800;font-size:13px;padding:5px 14px;border-radius:99px;background:rgba(7,14,27,.7);border:1px solid var(--line)}
+.lab.l{left:14px;color:var(--muted)}.lab.r{right:14px;color:var(--ok)}
+.hd{padding:18px 22px 10px;font-family:var(--display);font-weight:800;font-size:18px;direction:rtl;text-align:right;margin-top:40px}
+.cr{display:flex;align-items:center;gap:14px;padding:11px 22px;direction:rtl}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#031018;flex:none}
+.cr .t{flex:1;min-width:0;text-align:right}
+.cr b{display:block;font-size:16px;font-family:var(--display)}
+.cr span{display:block;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr em{font-style:normal;font-size:12px;color:var(--muted);text-align:left}
+.cr .bd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ok);color:#031018;font-size:12px;font-weight:800;margin-top:4px}
+.empty{position:absolute;left:0;width:46%;top:50%;transform:translateY(-50%);text-align:center;color:var(--muted);direction:rtl}
+.empty svg{width:70px;height:70px;color:#2B4A78;margin-bottom:10px}
+.empty b{display:block;font-family:var(--display);color:var(--ink);font-size:18px}
+.hdl{position:absolute;top:0;bottom:0;left:var(--x);width:0;z-index:5;pointer-events:none}
+.hdl::before{content:"";position:absolute;top:0;bottom:0;left:-1.5px;width:3px;background:linear-gradient(180deg,var(--accent),var(--accent2))}
+.hdl i{position:absolute;top:50%;left:-22px;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;transform:translateY(-50%);box-shadow:0 8px 24px rgba(34,195,216,.5)}
+.hdl svg{width:22px;height:22px}
+.ba input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;z-index:6;margin:0}
+.ba input[type=range]:focus-visible+.hdl i{outline:3px solid #fff}
+@media (max-width:560px){.ba{height:360px}.cr{padding:9px 14px}}
+</style>
+<section id="ba-sec" class="alt">
+  <div class="wrap">
+    <div class="kicker rv">قبل وبعد</div>
+    <h2 class="sec-title rv">موبايل جديد، <span class="grad">ومحادثاتك في مكانها</span></h2>
+    <p class="sec-lead rv">اسحب الخط يمين وشمال.</p>
+    <div class="ba-wrap rv">
+      <div class="ba" id="ba">
+        <span class="lab l">قبل النقل</span><span class="lab r">بعد النقل</span>
+        <div class="ly before">
+          <div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.7 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9 10h6M9 14h3"/></svg><b>مفيش محادثات</b>موبايل جديد لسه فاضي</div>
+        </div>
+        <div class="ly after">
+          <div class="hd">المحادثات</div>
+          <div class="cr"><div class="av" style="background:#2BD98F">م</div><div class="t"><b>ماما</b><span>ابقى كلمني لما توصل</span></div><div><em>9:41</em><div class="bd">2</div></div></div>
+          <div class="cr"><div class="av" style="background:#22C3D8">ج</div><div class="t"><b>جروب العيلة</b><span>مين جاي النهارده؟</span></div><div><em>8:15</em><div class="bd">14</div></div></div>
+          <div class="cr"><div class="av" style="background:#F0B44C">أ</div><div class="t"><b>أحمد</b><span>تمام، ابعتلي الصور</span></div><div><em>أمس</em></div></div>
+          <div class="cr"><div class="av" style="background:#F472B6">ش</div><div class="t"><b>الشغل</b><span>الاجتماع اتأجّل للخميس</span></div><div><em>أمس</em><div class="bd">5</div></div></div>
+          <div class="cr"><div class="av" style="background:#3B82F6">س</div><div class="t"><b>سارة</b><span>شكرًا جدًا</span></div><div><em>السبت</em></div></div>
+        </div>
+        <input type="range" id="baRange" min="0" max="100" value="50" aria-label="قارن بين قبل وبعد النقل">
+        <div class="hdl"><i><svg viewBox="0 0 24 24" fill="none" stroke="#031018" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></i></div>
+      </div>
+      <p class="sample" style="margin-top:12px">أسماء ومحادثات مثال</p>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.pr{max-width:860px;margin:0 auto;border-radius:28px;padding:2px;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.pr-in{background:var(--bg2);border-radius:26px;padding:44px 32px;display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center}
+.pr h2{font-size:clamp(28px,4vw,40px);font-weight:900;margin-bottom:10px}
+.pr .big{font-family:var(--display);font-weight:900;font-size:clamp(34px,5vw,48px)}
+.pr ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.pr li{display:flex;gap:10px;color:var(--ink);font-size:17px}
+.pr li svg{width:22px;height:22px;flex:none;color:var(--ok);margin-top:4px}
+.pr .nb{margin-top:18px;color:var(--muted);font-size:15.5px}
+@media (max-width:760px){.pr-in{grid-template-columns:1fr;padding:32px 22px}}
+</style>
+<section id="features">
+  <div class="wrap">
+    <div class="kicker rv">الميزات</div>
+    <h2 class="sec-title rv">كل اللي يعمله <span class="grad">البرنامج</span></h2>
+    <div class="who">
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.7 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg></div><h3>نقل واتساب</h3><p>العادي أو Business، بين أندرويد وآيفون في الاتجاهين.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>عرض شاشة الموبايل</h3><p>شوف موبايل العميل على الكمبيوتر وانت اللي تتحكم فيه.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v12H4zM8 7V4h8v3"/></svg></div><h3>نسخ احتياطي شامل</h3><p>لموبايلات الأندرويد: صور وفيديوهات وصوتيات وباقي الملفات.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div><h3>جهات الاتصال والرسايل</h3><p>مع سجل المكالمات والتطبيقات، وعند الاسترجاع مابتتكررش.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div><h3>العدد والحجم قبل البدء</h3><p>تشوف عدد كل فئة وحجمها وتختار اللي عايزه بس.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div><h3>اشتراك شهري</h3><p>500 جنيه في الشهر، مش بعدد العمليات.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div><h3>نقل بسرعة البرق</h3><p>النقل بخاصية الثريدات، يشغّل أكتر من مسار في نفس الوقت، فيفضل سريع مهما كان حجم ملفاتك.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></div><h3>توصيل أندرويد عبر الواي فاي</h3><p>بيدعم التوصيل عبر <bdi>IP</bdi> على الشبكة. لو سوكت الشحن فيه مشكلة مش هتتعطل، وهتنفّذ أي عملية بنفس كفاءة الكابل.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="price" class="alt">
+  <div class="wrap">
+    <div class="kicker rv">الاشتراك</div>
+    <div class="pr rv"><div class="pr-in">
+      <div>
+        <h2>اشتراك شهري، <span class="grad">مش بالعملية</span></h2>
+        <div class="big"><span class="grad">500</span> جنيه <small style="font-size:.45em;color:var(--muted);font-weight:700">/ شهريًا</small></div>
+        <p style="color:var(--muted);font-size:18px;margin-top:6px">تنقل لعميل أو لعشرة، الاشتراك هو هو. مفيش عدّاد بيحسب كل عملية نقل.</p>
+        <div style="margin-top:22px"><a class="btn btn-primary" href="#get">اشترك دلوقتي</a></div>
+      </div>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>نقل واتساب بين أندرويد وآيفون في الاتجاهين</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>عرض شاشة الموبايل والتحكم فيه من الكمبيوتر</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>نسخ احتياطي شامل لموبايلات الأندرويد</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>بيدعم واتساب العادي والبيزنس</li>
+      </ul>
+    </div></div>
+  </div>
+</section>
+
+<style>
+.demo-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px;align-items:center}
+.points{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:14px}
+.points li{display:flex;gap:12px;align-items:flex-start;color:var(--muted)}
+.points li b{color:var(--ink)}
+.points svg{width:22px;height:22px;flex:none;color:var(--ok);margin-top:5px}
+.app{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 40px 80px -30px rgba(34,195,216,.35);overflow:hidden;transform-style:preserve-3d;transition:transform .15s}
+.app-bar{display:flex;align-items:center;gap:7px;padding:12px 16px;background:var(--bg2);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.app-bar i{width:11px;height:11px;border-radius:50%;display:block}
+.app-body{padding:20px}
+.app-body h3{font-size:18px;margin-bottom:4px}
+.app-body .hint{font-size:14px;color:var(--muted);margin-bottom:14px}
+.list{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;cursor:pointer;font-family:var(--body);font-size:15px;color:var(--ink);text-align:start;transition:border-color .2s,transform .2s}
+.item:hover{transform:translateY(-2px);border-color:#2B4A78}
+.item .l{display:flex;align-items:center;gap:10px;font-weight:500}
+.cb{width:20px;height:20px;border-radius:6px;border:2px solid #3A5480;display:grid;place-items:center;flex:none;transition:all .2s}
+.cb svg{width:12px;height:12px;opacity:0;transform:scale(.4);transition:all .2s}
+.item[aria-checked="true"]{border-color:rgba(34,195,216,.55)}
+.item[aria-checked="true"] .cb{background:var(--accent);border-color:var(--accent)}
+.item[aria-checked="true"] .cb svg{opacity:1;transform:none}
+.item .tag{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.status{font-size:14px;color:var(--muted);min-height:22px}
+.pbar{height:8px;border-radius:4px;background:var(--bg2);margin-top:14px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;transition:width .2s}
+.go{border:0;border-radius:12px;padding:11px 24px;font-family:var(--display);font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#031018}
+.go:disabled{opacity:.4;cursor:not-allowed}
+.done{position:absolute;inset:0;background:rgba(7,14,27,.78);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .3s}
+.done.show{opacity:1;pointer-events:auto}
+.dlg{width:100%;max-width:440px;background:var(--surface2);border:1px solid var(--line);border-radius:20px;padding:22px 18px;text-align:center;transform:scale(.92);transition:transform .35s cubic-bezier(.2,1.3,.4,1)}
+.done.show .dlg{transform:none}
+.ring{width:62px;height:62px;border-radius:50%;border:4px solid var(--ok);background:rgba(43,217,143,.12);color:var(--ok);display:grid;place-items:center;margin:0 auto 8px}
+.ring svg{width:28px;height:28px;stroke-dasharray:30;stroke-dashoffset:30}
+.done.show .ring svg{animation:draw .6s .25s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.dlg h3{font-size:20px}
+.dlg .sub{font-size:13.5px;color:var(--muted);margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}
+.tile{background:var(--bg2);border-radius:10px;padding:9px 2px}
+.tile b{display:block;font-family:var(--display);font-size:19px;color:var(--accent);line-height:1.3}
+.tile b.off{color:#4B5F7E;font-size:15px}
+.tile span{font-size:11.5px;color:var(--muted)}
+.dbtn{border:0;border-radius:10px;padding:9px 20px;font-family:var(--display);font-weight:700;font-size:14px;cursor:pointer;background:var(--bg2);color:var(--ink);margin:0 3px}
+.dbtn.p{background:var(--accent);color:#031018}
+.sample{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}
+@media (max-width:900px){.demo-grid{grid-template-columns:1fr;gap:28px}}
+@media (max-width:520px){.list{grid-template-columns:1fr}}
+</style>
+<section id="demo">
+  <div class="wrap demo-grid">
+    <div class="rv">
+      <div class="kicker">وكمان: نسخ احتياطي شامل</div>
+      <h2 class="sec-title">ده شكل البرنامج، <span class="grad">اضغط وجرّب</span></h2>
+      <p class="sec-lead" style="margin-bottom:0">علّم على اللي عايزه وداس ابدأ، وشوف الملخص اللي بيظهر في الآخر.</p>
+      <ul class="points"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>تشوف العدد والحجم</b> قبل ما تبدأ.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>كل حاجة لوحدها:</b> صور بس، أو فيديوهات بس، زي ما تحب.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>ملفات حقيقية بس،</b> مفيش فولدرات فاضية.</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>لما ترجّع،</b> جهات الاتصال والرسايل مابتتكررش.</span></li></ul>
+    </div>
+    <div class="rv">
+      <div class="app" id="app">
+        <div class="app-bar"><i style="background:#F472B6"></i><i style="background:#F0B44C"></i><i style="background:#2BD98F"></i><span style="margin-inline-start:8px"><bdi>SwiftDroid Sync</bdi> · النسخ الشامل</span></div>
+        <div class="app-body">
+          <h3>اختار اللي عايز تنسخه</h3>
+          <div class="hint">التطبيق المساعد جاهز ✓ الصلاحيات كاملة</div>
+          <div class="list" id="list"></div>
+          <div class="pbar"><i id="pfill"></i></div>
+          <div class="foot"><span class="status" id="status">اختار عنصر واحد على الأقل</span><button class="go" id="go" type="button">بدء النسخ الاحتياطي</button></div>
+        </div>
+        <div class="done" id="done" aria-live="polite">
+          <div class="dlg">
+            <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+            <h3>اكتمل النسخ الاحتياطي</h3>
+            <div class="sub" id="dsub"></div>
+            <div class="tiles" id="tiles"></div>
+            <button class="dbtn p" type="button" id="again">جرّب تاني</button><button class="dbtn" type="button" id="close">إغلاق</button>
+          </div>
+        </div>
+      </div>
+      <p class="sample">تجربة بأرقام مثال، مفيش موبايل متوصّل هنا.</p>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.how{display:grid;grid-template-columns:.85fr 1.15fr;gap:48px;align-items:start}
+.sticky{position:sticky;top:96px}
+.phone{position:relative;width:250px;height:470px;margin:0 auto;border-radius:38px;border:2px solid #2A4168;background:#0B1628;padding:12px;box-shadow:0 40px 80px -30px rgba(34,195,216,.35)}
+.phone::before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:70px;height:6px;border-radius:3px;background:#1E3050}
+.pscr{position:relative;width:100%;height:100%;border-radius:28px;background:linear-gradient(180deg,#15253F,#0B1628);overflow:hidden}
+.sp{position:absolute;inset:0;padding:38px 18px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;opacity:0;transform:translateY(16px);transition:opacity .45s,transform .45s}
+.sp.on{opacity:1;transform:none}
+.sp h4{font-family:var(--display);font-size:16px;margin:0}
+.sp small{color:var(--muted);font-size:13px}
+.tg{width:66px;height:36px;border-radius:18px;background:#243A5E;position:relative;transition:background .4s .3s}
+.tg::after{content:"";position:absolute;top:4px;inset-inline-start:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:inset-inline-start .4s .3s}
+.sp.on .tg{background:var(--ok)}.sp.on .tg::after{inset-inline-start:34px}
+.usb{width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,#3A5480,var(--accent));position:relative}
+.usb::after{content:"";position:absolute;top:-3px;inset-inline-end:-10px;width:14px;height:14px;border-radius:4px;background:var(--accent)}
+.appic{width:74px;height:74px;border-radius:20px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center}
+.appic svg{width:40px;height:40px}
+.mini{width:170px;height:8px;border-radius:4px;background:#1B2E4D;overflow:hidden}
+.mini i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.sp.on .mini i{animation:fillm 1.8s .2s forwards}
+@keyframes fillm{to{width:100%}}
+.mrows{width:100%;display:grid;gap:8px}
+.mr{display:flex;align-items:center;gap:10px;background:#1B2E4D;border-radius:10px;padding:9px 12px;font-size:13px}
+.mr i{width:14px;height:14px;border-radius:4px;background:var(--accent);flex:none}
+.mr i.o{background:transparent;border:2px solid #3A5480}
+.bigok{width:78px;height:78px;border-radius:50%;border:4px solid var(--ok);background:rgba(43,217,143,.12);display:grid;place-items:center;color:var(--ok)}
+.bigok svg{width:38px;height:38px;stroke-dasharray:30;stroke-dashoffset:30}
+.sp.on .bigok svg{animation:draw .6s .3s forwards}
+.sblocks{display:grid;gap:0}
+.sb{min-height:300px;padding:10px 0 10px;display:flex;flex-direction:column;justify-content:center;opacity:.4;transition:opacity .4s}
+.sb.act{opacity:1}
+.sn{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.sn b{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:20px;background:var(--surface2);border:2px solid #2B4A78;color:var(--muted);transition:all .3s}
+.sb.act .sn b{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#031018}
+.sb h3{font-size:26px}
+.sb p{color:var(--muted);font-size:18px;max-width:40ch}
+.dotsrow{display:flex;gap:8px;justify-content:center;margin-top:20px}
+.sd{width:28px;height:5px;border-radius:3px;background:var(--line);transition:background .3s}
+.sd.on{background:var(--accent)}
+@media (max-width:860px){.how{grid-template-columns:1fr;gap:0}.sticky{top:70px;z-index:3;background:var(--bg);padding:10px 0 6px}.phone{width:170px;height:320px;border-radius:28px;padding:8px}.pscr{border-radius:20px}.sp{padding:26px 10px 10px;gap:9px}.sp h4{font-size:13px}.sp small{display:none}.appic{width:52px;height:52px;border-radius:14px}.appic svg{width:28px;height:28px}.bigok{width:56px;height:56px}.mr{padding:6px 8px;font-size:11px}.sb{min-height:220px}.sb h3{font-size:22px}}
+</style>
+<section id="how">
+  <div class="wrap">
+    <div class="kicker rv">طريقة الاستخدام</div>
+    <h2 class="sec-title rv">أربع خطوات وتخلّص</h2>
+    <p class="sec-lead rv">سكرول وشوف كل خطوة على الموبايل.</p>
+    <div class="how">
+      <div class="sticky">
+        <div class="phone"><div class="pscr">
+          <div class="sp on"><h4>USB debugging</h4><div class="tg"></div><div class="usb"></div><small>الموبايل متوصّل بالكابل</small></div>
+          <div class="sp"><div class="appic"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 12h11l-3-3M23 20H12l3 3" fill="none" stroke="#031018" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h4>التطبيق المساعد</h4><div class="mini"><i></i></div><small>بيتسطّب ويتفتح</small></div>
+          <div class="sp"><h4>اختار اللي عايزه</h4><div class="mrows"><div class="mr"><i></i>الصور</div><div class="mr"><i></i>جهات الاتصال</div><div class="mr"><i class="o"></i>الفيديوهات</div><div class="mr"><i></i>الرسايل</div></div></div>
+          <div class="sp"><div class="bigok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h4>اكتمل النسخ الاحتياطي</h4><small>افتح فولدر النسخة</small></div>
+        </div></div>
+        <div class="dotsrow"><span class="sd on"></span><span class="sd"></span><span class="sd"></span><span class="sd"></span></div>
+      </div>
+      <div class="sblocks">
+        <div class="sb act" data-i="0"><div class="sn"><b>1</b></div><h3>وصّل الموبايل</h3><p>شغّل <bdi>USB debugging</bdi> ووصّل الكابل، والبرنامج بيلاقي الجهاز لوحده.</p></div>
+        <div class="sb" data-i="1"><div class="sn"><b>2</b></div><h3>جهّز التطبيق المساعد</h3><p>بضغطة واحدة البرنامج بيسطّبه ويفتحه ويتأكد من الصلاحيات.</p></div>
+        <div class="sb" data-i="2"><div class="sn"><b>3</b></div><h3>اختار اللي عايزه</h3><p>علّم على الفئات أو اختار اتجاه نقل واتساب.</p></div>
+        <div class="sb" data-i="3"><div class="sn"><b>4</b></div><h3>ابدأ واستلم الملخص</h3><p>استنى الشريط يخلص وافتح فولدر النسخة.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.who{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.wc{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;transition:border-color .25s,transform .8s cubic-bezier(.2,.7,.2,1)}
+.wc:hover{border-color:rgba(34,195,216,.5)}
+.wi{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;background:rgba(34,195,216,.12);color:var(--accent);margin-bottom:16px}
+.wi svg{width:26px;height:26px}
+.wc h3{font-size:20px;margin-bottom:8px}
+.wc p{color:var(--muted);font-size:16px}
+@media (max-width:860px){.who{grid-template-columns:1fr}}
+.lim{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.box{border-radius:20px;padding:26px;border:1px solid var(--line);background:var(--surface)}
+.box.w{background:rgba(240,180,76,.07);border-color:rgba(240,180,76,.25)}
+.box h3{font-size:19px;margin-bottom:12px}
+.box ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.box li{display:flex;gap:10px;color:var(--muted);font-size:16px}
+.box li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:11px}
+.box.w li::before{background:var(--warn)}
+@media (max-width:760px){.lim{grid-template-columns:1fr}}
+</style>
+<section style="padding-top:24px">
+  <div class="wrap">
+    <div class="kicker rv">بيناسب مين</div>
+    <h2 class="sec-title rv">لو انت واحد من دول، ده ليك</h2>
+    <div class="who">
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div><h3>غيّرت موبايلك</h3><p>واتساب وصورك وجهات اتصالك تروح معاك على الجديد، من غير ما تبدأ من الصفر.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-5 8 5v8l-8 5-8-5z"/><path d="M12 13V3M4 8l8 5 8-5"/></svg></div><h3>محل موبايلات أو صيانة</h3><p>بتنقل بيانات عملاء كل يوم. خطوات ثابتة وواضحة توفّر عليك الوقت والأسئلة.</p></article>
+      <article class="wc rv"><div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div><h3>بتخدم عملاء أونلاين</h3><p>العميل يوصّل موبايله ويمشي معاك على الخطوات وانت بتتابع معاه.</p></article>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.faq{display:grid;gap:10px;max-width:820px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 22px;transition:border-color .2s}
+details[open]{border-color:rgba(34,195,216,.5)}
+summary{cursor:pointer;list-style:none;font-family:var(--display);font-weight:800;font-size:18px;padding:19px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:26px;color:var(--accent);line-height:1;transition:transform .25s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--muted);padding-bottom:20px}
+</style>
+<section id="faq" class="alt">
+  <div class="wrap">
+    <h2 class="sec-title rv" style="font-size:clamp(34px,5.6vw,56px);margin-bottom:28px">أسئلة العملاء</h2>
+
+    <div class="faq rv">
+      <details open><summary>الاشتراك بالشهر ولا بعدد العمليات؟</summary><p>اشتراك شهري بـ 500 جنيه. مش بتدفع على كل عملية نقل.</p></details>
+      <details><summary>أنقل لعميل أونلاين إزاي؟</summary><p>بزرار "عرض شاشة الموبايل" بتشوف موبايل العميل على الكمبيوتر عندك وتتحكم فيه بنفسك، من غير ما تشرح له كل خطوة.</p></details>
+      <details><summary>واتساب هيفتح بعد النقل برسايله؟</summary><p>أيوه. جرّبناه على موبايلات حقيقية في الاتجاهين، والمحادثات الشخصية والجروبات بتفتح برسايلها.</p></details>
+      <details><summary>بيشتغل مع الآيفون؟</summary><p>نقل واتساب بيشتغل من الآيفون للأندرويد والعكس. النسخ الشامل لموبايلات الأندرويد بس دلوقتي.</p></details>
+      <details><summary>هتمسح حاجة من موبايلي؟</summary><p>النسخ الاحتياطي بيقرا ويسحب نسخة بس، ومابيمسحش حاجة من الموبايل.</p></details>
+      <details><summary>بياناتي رايحة فين؟</summary><p>بتتحفظ على الكمبيوتر اللي شغّال عليه البرنامج، في فولدر على جهازك.</p></details>
+    </div>
+  </div>
+</section>
+
+
+<style>
+.get{position:relative;overflow:hidden;background:linear-gradient(135deg,#0E7F91,#2563EB);border-radius:28px;padding:64px 24px;text-align:center}
+.get::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.12);top:-200px;inset-inline-start:-120px;animation:float 7s ease-in-out infinite}
+.get::after{content:"";position:absolute;width:300px;height:300px;border-radius:50%;background:rgba(255,255,255,.08);bottom:-150px;inset-inline-end:-80px;animation:float 9s ease-in-out infinite}
+.get>*{position:relative;z-index:1}
+.get h2{font-size:clamp(28px,4.4vw,42px);font-weight:900;margin-bottom:10px;color:#fff}
+.get p{max-width:50ch;margin:0 auto 26px;color:rgba(255,255,255,.88);font-size:18px}
+.get .btn{background:#fff;color:#0E5FA8;box-shadow:0 12px 30px -10px rgba(0,0,0,.4)}
+.get .btn.o{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7);box-shadow:none}
+.get .soon{display:inline-block;font-family:var(--display);font-weight:800;padding:13px 28px;border-radius:14px;background:rgba(255,255,255,.2);color:#fff}
+</style>
+<section id="get">
+  <div class="wrap">
+    <div class="get rv">
+      <h2>عايز <bdi>SwiftDroid Sync</bdi>؟</h2>
+      <p>اشترك بـ 500 جنيه في الشهر، وكلمنا على واتساب.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><a class="btn" id="contact-btn" href="#">كلمنا على واتساب</a><a class="btn o" href="https://www.facebook.com/manosheaba/">صفحتنا على فيسبوك</a></div>
+
+    </div>
+  </div>
+</section>
+
+
+</main>
+
+<style>
+footer{padding:26px 0 44px;color:var(--muted);font-size:14.5px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+</style>
+<footer>
+  <div class="wrap">
+    <span><bdi>SwiftDroid Sync</bdi> · نقل ونسخ احتياطي للموبايل</span>
+    <span><a href="https://www.facebook.com/manosheaba/" style="color:inherit">فيسبوك</a></span>
+  </div>
+</footer>
+
+<script>
+/* Put the sales WhatsApp number here: digits only with country code. Empty keeps the "coming soon" label. */
+var WHATSAPP_NUMBER = "201118782240";
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+  /* contact */
+  if(WHATSAPP_NUMBER){$('#contact-btn').href='https://wa.me/'+WHATSAPP_NUMBER+'?text='+encodeURIComponent('أهلاً، عايز أشترك في SwiftDroid Sync')}
+
+  /* scroll progress */
+  var bar=$('#bar');
+  function onScroll(){var h=document.documentElement;var p=h.scrollTop/((h.scrollHeight-h.clientHeight)||1);bar.style.transform='scaleX('+Math.min(1,p)+')'}
+  addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+  /* hero glow follows pointer */
+  var hero=$('#hero');
+  hero.addEventListener('pointermove',function(e){var r=hero.getBoundingClientRect();hero.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');hero.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%')});
+
+  /* hero percent text follows the 7s progress loop */
+  var pct=$('#pct'),t0=performance.now();
+  (function tick(now){var p=((now-t0)%7000)/7000;var v=Math.min(100,Math.round(p/0.85*100));pct.textContent=v+'%';if(!reduce)requestAnimationFrame(tick)})(t0);
+  if(reduce)pct.textContent='100%';
+
+  /* marquee */
+  var mqItems=[['نقل واتساب','#2BD98F'],['شاشة الموبايل على الكمبيوتر','#22C3D8'],['اشتراك شهري','#F0B44C'],['الصور','#22C3D8'],['الفيديوهات','#F472B6'],['الصوتيات','#F0B44C'],['جهات الاتصال','#3B82F6'],['الرسايل','#2BD98F'],['سجل المكالمات','#22C3D8'],['التطبيقات','#F472B6'],['باقي الملفات','#F0B44C']];
+  var html='';for(var k=0;k<2;k++)mqItems.forEach(function(m){html+='<span><i style="background:'+m[1]+'"></i>'+m[0]+'</span>'});
+  $('#mq').innerHTML=html+html;
+
+  /* reveal + counters + steps line */
+  function count(el){var n=+el.dataset.n,d=900,s=performance.now();if(reduce||n===0){el.textContent=n;return}(function f(now){var p=Math.max(0,Math.min(1,(now-s)/d));el.textContent=Math.round(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f);else el.textContent=n})(s)}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');$$('[data-n]',e.target).forEach(count);if(e.target.id==='steps')e.target.style.setProperty('--w','88%');io.unobserve(e.target)})},{threshold:.2});
+  $$('.rv').forEach(function(el){io.observe(el)});
+  setTimeout(function(){$$('.rv').forEach(function(el){el.classList.add('in');$$('[data-n]',el).forEach(function(c){if(c.textContent==='0'&&+c.dataset.n)count(c)})})},4000);
+
+  /* interactive app demo */
+  var cats=[
+    {k:'apps',n:'التطبيقات',c:23,tag:'متاح: 23',on:true},
+    {k:'contacts',n:'جهات الاتصال',c:111,tag:'متاح: 111',on:true},
+    {k:'sms',n:'الرسائل',c:108,tag:'متاح: 108',on:true},
+    {k:'calls',n:'المكالمات',c:170,tag:'متاح: 170',on:false},
+    {k:'photos',n:'الصور',c:412,tag:'412 (1.8 جيجا)',on:true},
+    {k:'videos',n:'الفيديوهات',c:27,tag:'27 (3.2 جيجا)',on:false},
+    {k:'audio',n:'الصوتيات',c:86,tag:'86 (410 ميجا)',on:false},
+    {k:'files',n:'باقي الملفات',c:40,tag:'40 (120 ميجا)',on:false}
+  ];
+  var list=$('#list'),go=$('#go'),status=$('#status'),pf=$('#pfill'),done=$('#done'),running=false;
+  var check='<svg viewBox="0 0 12 12"><path d="M2.5 6.5l2.3 2.3L9.5 3.8" fill="none" stroke="#031018" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function render(){
+    list.innerHTML='';
+    cats.forEach(function(c,i){
+      var b=document.createElement('button');b.type='button';b.className='item';b.setAttribute('role','checkbox');b.setAttribute('aria-checked',c.on);
+      b.innerHTML='<span class="l"><span class="cb">'+check+'</span>'+c.n+'</span><span class="tag">'+c.tag+'</span>';
+      b.onclick=function(){if(running)return;c.on=!c.on;b.setAttribute('aria-checked',c.on);sync()};
+      list.appendChild(b);
+    });sync();
+  }
+  function sync(){var any=cats.some(function(c){return c.on});go.disabled=!any||running;if(!running)status.textContent=any?'جاهز — اضغط «بدء النسخ الاحتياطي»':'اختار عنصر واحد على الأقل'}
+  go.onclick=function(){
+    if(running)return;var sel=cats.filter(function(c){return c.on});if(!sel.length)return;
+    running=true;go.disabled=true;var i=0,steps=sel.length,dur=2600;
+    var start=performance.now();
+    (function f(now){
+      var p=Math.min(1,(now-start)/dur);pf.style.width=(p*100)+'%';
+      var idx=Math.min(steps-1,Math.floor(p*steps));status.textContent='بنسحب '+sel[idx].n+'...';
+      if(p<1)requestAnimationFrame(f);else finish(sel);
+    })(start);
+  };
+  function finish(sel){
+    running=false;status.textContent='تم';
+    var total=0;var tiles='';
+    var order=['photos','videos','audio','files','apps','contacts','sms','calls'];
+    var lbl={photos:'صور',videos:'فيديوهات',audio:'صوتيات',files:'ملفات',apps:'تطبيقات',contacts:'جهات الاتصال',sms:'الرسائل',calls:'المكالمات'};
+    order.forEach(function(k){var c=cats.filter(function(x){return x.k===k})[0];
+      if(c.on){total+=c.c;tiles+='<div class="tile"><b>'+c.c.toLocaleString('en')+'</b><span>'+lbl[k]+'</span></div>'}
+      else tiles+='<div class="tile"><b class="off">—</b><span>'+lbl[k]+'</span></div>'});
+    $('#tiles').innerHTML=tiles;$('#dsub').textContent='تم حفظ '+total.toLocaleString('en')+' عنصر في مجلد النسخة';
+    done.classList.add('show');
+  }
+  function closeDone(){done.classList.remove('show');pf.style.width='0';sync()}
+  $('#close').onclick=closeDone;$('#again').onclick=closeDone;
+  render();
+
+  /* app tilt */
+  var app=$('#app');
+  if(!reduce&&matchMedia('(hover:hover)').matches){
+    app.parentNode.addEventListener('pointermove',function(e){var r=app.getBoundingClientRect();var x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;app.style.transform='perspective(1000px) rotateY('+(x*6)+'deg) rotateX('+(-y*5)+'deg)'});
+    app.parentNode.addEventListener('pointerleave',function(){app.style.transform=''});
+  }
+
+  /* whatsapp transfer simulator */
+  (function(){
+    var st={type:'normal',from:'Android',to:'iPhone'},run=false;
+    var go=$('#simgo'),stat=$('#simstatus'),fill=$('#simfill'),ul=$('#simsteps'),done=$('#simdone'),warn=$('#simwarn');
+    var okSvg='<svg viewBox="0 0 12 12"><path d="M2.5 6.5l2.3 2.3L9.5 3.8" fill="none" stroke="#031018" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function tname(){return st.type==='biz'?'واتساب بيزنس':'واتساب'}
+    function steps(){return ['التعرف على الموبايلين','قراءة محادثات '+tname()+' من '+st.from,'تجهيز النسخة على الكمبيوتر','نقلها إلى '+st.to,'التأكد إن المحادثات اتفتحت']}
+    function draw(){ul.innerHTML=steps().map(function(t){return '<li><i>'+okSvg+'</i>'+t+'</li>'}).join('')}
+    function check(){var bad=st.from==='iPhone'&&st.to==='iPhone';warn.classList.toggle('show',bad);go.disabled=bad||run;if(!run)stat.textContent=bad?'الاتجاه ده مش مدعوم':'جاهز للبدء'}
+    function seg(id,key){$$('button',$(id)).forEach(function(b){b.onclick=function(){if(run)return;$$('button',$(id)).forEach(function(x){x.setAttribute('aria-checked',x===b)});st[key]=b.dataset.v;draw();check()}})}
+    seg('#sType','type');seg('#sFrom','from');seg('#sTo','to');
+    go.onclick=function(){
+      if(run)return;run=true;go.disabled=true;draw();
+      var items=$$('li',ul),n=items.length,i=0;
+      (function next(){
+        if(i>0){items[i-1].className='ok'}
+        if(i>=n){fill.style.width='100%';stat.textContent='تم';run=false;finish();return}
+        items[i].className='act';stat.textContent=items[i].textContent+'...';fill.style.width=(i/n*100)+'%';i++;
+        setTimeout(next,reduce?50:950);
+      })();
+    };
+    function finish(){$('#simsub').textContent='تم نقل '+tname()+' من '+st.from+' إلى '+st.to;done.classList.add('show')}
+    function closeIt(){done.classList.remove('show');fill.style.width='0';draw();check()}
+    $('#simclose').onclick=closeIt;$('#simagain').onclick=closeIt;
+    draw();check();
+  })();
+
+  /* wifi connect simulator */
+  (function(){
+    var chip=$('#wfchip'),txt=$('#wftxt'),off=$('#wfoff'),busy=false;
+    var ipRe=/^\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/;
+    function lock(v){busy=v;$$('#wfapp .wfb').forEach(function(b){b.disabled=v})}
+    function line(box,cls,t){var d=document.createElement('div');if(cls)d.className=cls;d.innerHTML='<i></i><span></span>';d.lastChild.textContent=t;box.appendChild(d);return d}
+    function play(card,steps,fin,addr){
+      var box=$('.wfs',card);box.innerHTML='';card.classList.remove('ok');lock(true);
+      var i=0,prev=null;
+      (function next(){
+        if(prev)prev.className='d';
+        if(i>=steps.length){var f=document.createElement('div');f.className='fin';f.textContent=fin;box.appendChild(f);card.classList.add('ok');chip.classList.add('on');txt.textContent='متصل لاسلكيًا · '+addr;off.hidden=false;lock(false);return}
+        prev=line(box,'',steps[i]);i++;setTimeout(next,reduce?40:800);
+      })();
+    }
+    function fail(card,msg){var box=$('.wfs',card);box.innerHTML='';var d=document.createElement('div');d.className='er';d.textContent=msg;box.appendChild(d)}
+    $('#wfapp').addEventListener('click',function(e){
+      var b=e.target.closest('.wfb');if(!b||busy)return;var k=b.dataset.k,card=b.closest('.wfc');
+      if(k==='usb')play(card,['قراءة عنوان الشبكة من الموبايل','تفعيل الاتصال اللاسلكي','الاتصال بـ 192.168.1.15:5555'],'تمام. افصل الكابل وكمّل شغلك.','192.168.1.15:5555');
+      else if(k==='scan')play(card,['البحث عن أجهزة على نفس الشبكة','لقيت موبايل أندرويد','الاتصال بـ 192.168.1.15:41223'],'اتصل بالموبايل.','192.168.1.15:41223');
+      else if(k==='pair'){var a=$('#wfpair').value.trim(),c=$('#wfcode').value.trim();
+        if(!ipRe.test(a))return fail(card,'اكتب العنوان بالشكل ده: 192.168.1.15:37455');
+        if(!/^\d{6}$/.test(c))return fail(card,'رمز الاقتران لازم يكون 6 أرقام.');
+        play(card,['إرسال رمز الاقتران','تم الاقتران','البحث عن منفذ الاتصال تلقائيًا','الاتصال بالموبايل'],'اتقرن واتصل بالموبايل.',a.split(':')[0]+':41223');}
+      else if(k==='conn'){var x=$('#wfconn').value.trim();
+        if(!ipRe.test(x))return fail(card,'اكتب العنوان بالشكل ده: 192.168.1.15:41223');
+        play(card,['الاتصال بـ '+x],'اتصل بالموبايل.',x);}
+    });
+    off.onclick=function(){if(busy)return;chip.classList.remove('on');txt.textContent='غير متصل';off.hidden=true;$$('#wfapp .wfc').forEach(function(c){c.classList.remove('ok');$('.wfs',c).innerHTML=''})};
+  })();
+
+  /* phone mirror demo */
+  var mon=$('#mon'),mb=$('#mb');
+  function mirrorOn(){mon.classList.remove('on');void mon.offsetWidth;mon.classList.add('on');mb.textContent='إيقاف العرض'}
+  function mirrorOff(){mon.classList.remove('on');mb.textContent='عرض شاشة الموبايل'}
+  mb.onclick=function(){mon.classList.contains('on')?mirrorOff():mirrorOn()};
+  new IntersectionObserver(function(es,o){if(es[0].isIntersecting){o.disconnect();setTimeout(mirrorOn,900)}},{threshold:.5}).observe(mon);
+
+  /* whatsapp route picker */
+  var routeText={
+    'Android>iPhone':'من أندرويد لآيفون جديد. البرنامج بيقولك تعمل إيه في كل خطوة.',
+    'iPhone>Android':'من آيفون لأندرويد. جرّبناه على موبايلات حقيقية، والمحادثات والجروبات بتفتح برسايلها.',
+    'Android>Android':'غيّرت أندرويد بأندرويد؟ واتساب بينتقل بين الجهازين عن طريق الكمبيوتر.',
+    'iPhone>iPhone':'من آيفون لآيفون مش مدعوم في البرنامج حاليًا.'
+  };
+  var fromV='Android',toV='iPhone',stg=$('.stage');
+  function pickRoute(){
+    $('#from').textContent=fromV;$('#to').textContent=toV;
+    var k=fromV+'>'+toV;$('#watext').textContent=routeText[k];
+    stg.style.opacity=(k==='iPhone>iPhone')?'.45':'1';
+  }
+  function bindSeg(id,cb){var g=$(id);$$('button',g).forEach(function(b){b.onclick=function(){$$('button',g).forEach(function(x){x.setAttribute('aria-checked',x===b)});cb(b.dataset.v);pickRoute()}})}
+  bindSeg('#segFrom',function(v){fromV=v});bindSeg('#segTo',function(v){toV=v});
+  pickRoute();
+
+  /* before / after slider */
+  var ba=$('#ba'),rg=$('#baRange');
+  function setBA(v){ba.style.setProperty('--x',v+'%');rg.value=v}
+  rg.addEventListener('input',function(){setBA(rg.value)});
+  var baDone=false;
+  new IntersectionObserver(function(es,o){if(es[0].isIntersecting&&!baDone){baDone=true;o.disconnect();if(reduce){setBA(50);return}var t=performance.now();(function f(now){var p=Math.min(1,(now-t)/1800);setBA(Math.round(50+Math.sin(p*Math.PI*2)*30*(1-p)));if(p<1)requestAnimationFrame(f)})(t)}},{threshold:.5}).observe(ba);
+
+  /* sticky steps */
+  var blocks=$$('.sb'),panels=$$('.sp'),dots=$$('.sd');
+  function setStep(i){panels.forEach(function(p,j){p.classList.toggle('on',j===i)});blocks.forEach(function(b,j){b.classList.toggle('act',j===i)});dots.forEach(function(d,j){d.classList.toggle('on',j<=i)})}
+  var so=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)setStep(+e.target.dataset.i)})},{rootMargin:'-45% 0px -45% 0px'});
+  blocks.forEach(function(b){so.observe(b)});setStep(0);
+})();
+</script>
+</body>
+</html>
